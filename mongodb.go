@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/tls"
 	"log"
+	"net/url"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
@@ -17,19 +18,22 @@ type MongoDBOrderRepo struct {
 func NewMongoDBOrderRepo(mongoUri string, mongoDb string, mongoCollection string, mongoUser string, mongoPassword string) (*MongoDBOrderRepo, error) {
 	// create a context
 	ctx := context.Background()
-
 	// create a mongo client
 	var clientOptions *options.ClientOptions
 	if mongoUser == "" && mongoPassword == "" {
 		clientOptions = options.Client().ApplyURI(mongoUri)
 	} else {
+		insecure := false
+		if u, err := url.Parse(mongoUri); err == nil {
+			insecure = u.Query().Get("tlsAllowInvalidCertificates") == "true"
+		}
 		clientOptions = options.Client().ApplyURI(mongoUri).
 			SetAuth(options.Credential{
 				AuthSource: mongoDb,
 				Username:   mongoUser,
 				Password:   mongoPassword,
 			}).
-			SetTLSConfig(&tls.Config{InsecureSkipVerify: false})
+			SetTLSConfig(&tls.Config{InsecureSkipVerify: insecure})
 	}
 
 	mongoClient, err := mongo.Connect(clientOptions)
